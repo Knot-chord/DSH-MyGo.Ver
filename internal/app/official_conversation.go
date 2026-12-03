@@ -113,6 +113,14 @@ func (a *desktop) conversationHeader(c *ui.Context) {
 					appText(c, a.sessionDisplayTitle(a.sessionID, a.sessionTitle)).FontSize(14).FontWeight(500).
 						SingleLine().Shrink(1).MaxWidth(420)
 					a.agentPresetLabel(c)
+					// The root Session's Subagent entry sits right after the
+					// preset label (ui-subagent: the count trigger rides the
+					// header action area after the preset). A child Session keeps
+					// its own subagent navigation and shows neither the entry nor
+					// the task board.
+					if !a.isSubagentSession() {
+						a.teamAction(c)
+					}
 				})
 				a.forkProgress(c)
 

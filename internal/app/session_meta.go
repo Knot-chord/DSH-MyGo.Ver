@@ -278,6 +278,11 @@ type sessionSubagentActiveTurn struct {
 	Through int64 `json:"through"`
 }
 
+// sessionTeam is the `agentTeam` projection: the Team mode the root Session
+// saved and its non-deleted shared tasks (dsh-agent-team lib/types/projection.d.ts
+// teamProjectionView). It carries no member list — current teammates are the
+// root's `subagentCatalog` rows — so Members only ever holds a historical
+// `team/member` roster from an older build.
 type sessionTeam struct {
 	Enabled bool                `json:"enabled"`
 	Members []sessionTeamMember `json:"members"`
@@ -285,10 +290,13 @@ type sessionTeam struct {
 	Failure string              `json:"failure"`
 }
 
+// sessionTeamTask mirrors TeamTaskView. Owner flags are read-only display data:
+// the panel offers no mutation, as the official task board has none (tasks are
+// changed by the agents through their tools).
 type sessionTeamTask struct {
 	ID, Subject, Description, Status           string
 	Revision                                   int64
-	OwnerName                                  string
+	OwnerName, OwnerID                         string
 	Ready                                      bool
 	BlockedBy, WriteScopes, WriteScopeWarnings []string
 }
