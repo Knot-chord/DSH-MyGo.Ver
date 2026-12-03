@@ -18,7 +18,10 @@ func scheduleListTester(a *desktop) *ui.Tester {
 	return view
 }
 
-func TestScheduleNewButtonsReturnToConversationWithoutDirectCreateForm(t *testing.T) {
+// TestScheduleNewButtonOpensManualEditor pins the entry a user actually wants:
+// 新建 opens the form over the Schedule service, instead of starting a new
+// conversation and asking the user to describe a rule in prose.
+func TestScheduleNewButtonOpensManualEditor(t *testing.T) {
 	for _, test := range []struct {
 		name, button string
 	}{
@@ -32,14 +35,14 @@ func TestScheduleNewButtonsReturnToConversationWithoutDirectCreateForm(t *testin
 			if !view.HasText("还没有自动化任务") {
 				t.Fatalf("missing official empty state: %q", view.Texts())
 			}
-			if view.HasText("创建任务") || view.HasText("自动化任务名称") {
-				t.Fatalf("standalone create form is exposed: %q", view.Texts())
-			}
 			if err := view.Click(test.button); err != nil {
 				t.Fatal(err)
 			}
-			if a.panel != "" {
-				t.Fatalf("%s New left panel route at %q, want conversation", test.name, a.panel)
+			if !a.schedule.CreateOpen {
+				t.Fatalf("%s New did not open the manual editor", test.name)
+			}
+			if a.panel != "schedule" {
+				t.Fatalf("%s New left the schedule page for %q", test.name, a.panel)
 			}
 		})
 	}

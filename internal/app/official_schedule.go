@@ -202,6 +202,9 @@ func (a *desktop) scheduleView(c *ui.Context) {
 			}
 		})
 	}
+	if s.CreateOpen {
+		a.scheduleCreateDialog(c)
+	}
 	if s.ConfirmID != "" {
 		a.scheduleDeleteDialog(c)
 	}
@@ -317,9 +320,13 @@ func (s *scheduleState) catalogRow(id string) *scheduleCatalogEntry {
 	return nil
 }
 
-func (a *desktop) scheduleStartNewConversation() {
-	a.panel = ""
-	a.newSession()
+// scheduleNewTask opens the manual editor. Creating an automation is a form over
+// the Host's Schedule service, not a conversation: jumping to a new session threw
+// away the page the user was on and asked them to describe a rule in prose.
+func (a *desktop) scheduleNewTask() {
+	s := &a.schedule
+	s.CreateOpen = true
+	s.Error = ""
 }
 
 func (a *desktop) scheduleListPane(c *ui.Context) {
@@ -406,7 +413,7 @@ func (a *desktop) scheduleListPane(c *ui.Context) {
 					if strings.TrimSpace(s.Query) == "" {
 						ui.Row(c).Margin(16, 0, 0, 0).Children(func() {
 							if ui.Button(c, officialText(c, "新建自动化任务")).Height(32).Clicked() {
-								a.scheduleStartNewConversation()
+								a.scheduleNewTask()
 							}
 						})
 					}
@@ -457,7 +464,7 @@ func (a *desktop) scheduleNewSplitButton(c *ui.Context) {
 			appText(c, officialText(c, "新建")).FontSize(13).TextColor(c.Theme().Background)
 		})
 		if primary.Clicked() {
-			a.scheduleStartNewConversation()
+			a.scheduleNewTask()
 		}
 		caret := ui.ButtonBase(c.Key("schedule-new-menu")).Center().Width(32).Height(32).Radius(0, 16, 16, 0).
 			BorderWidth(.5, 0, .5, 0).BorderColor(ui.RGBA(15, 17, 21, 76.0/255.0)).
@@ -465,7 +472,7 @@ func (a *desktop) scheduleNewSplitButton(c *ui.Context) {
 		caret.Children(func() { glyph(c, "chevron-down-outline-regular", 12).TextColor(c.Theme().Background) })
 		caret.Menu(func(m *ui.Menu) {
 			if m.Item(officialText(c, "新建自动化任务")).ID("schedule/new").Chosen() {
-				a.scheduleStartNewConversation()
+				a.scheduleNewTask()
 			}
 		})
 	})
