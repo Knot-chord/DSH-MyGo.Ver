@@ -279,6 +279,7 @@ type sessionSubagentActiveTurn struct {
 }
 
 type sessionTeam struct {
+	Enabled bool                `json:"enabled"`
 	Members []sessionTeamMember `json:"members"`
 	Tasks   []sessionTeamTask   `json:"tasks"`
 	Failure string              `json:"failure"`

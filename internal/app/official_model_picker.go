@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -22,7 +23,11 @@ type modelPickerState struct {
 	open  bool
 	pane  string // "", "model", "effort", "team"
 	team  bool
-	query string // model-pane search text
+	// teamSaving disables the switch while the Host write is in flight; teamError
+	// keeps the Host's refusal text so the row can report why it snapped back.
+	teamSaving bool
+	teamError  string
+	query      string // model-pane search text
 }
 
 // modelEffortLevel is one reasoning-effort entry of the catalog.
@@ -326,7 +331,13 @@ func (a *desktop) modelPickerTeamRow(c *ui.Context) {
 	ui.Row(c).FillWidth().MinHeight(34).Padding(0, 8).Gap(16).AlignItems(ui.Center).Children(func() {
 		appText(c, officialText(c, "开启智能体团队协作")).FontSize(13).FixedLineHeight(20).
 			TextColor(c.Theme().Text).Grow(1).MinWidth(0)
-		ui.Switch(c, &a.modelPicker.team).Label(officialText(c, "开启智能体团队协作"))
+		toggle := ui.Switch(c, &a.modelPicker.team).Label(officialText(c, "开启智能体团队协作")).Disabled(a.modelPicker.teamSaving)
+		if toggle.Changed() {
+			// The switch is a Host fact, not a local preference: official calls
+			// remote.agentTeams.setEnabled(sessionId, enabled) and shows the Host's
+			// failure text without pretending the toggle moved.
+			a.setTeamMode(a.modelPicker.team)
+		}
 	})
 }
 
@@ -336,6 +347,10 @@ func (a *desktop) modelPickerTeamPane(c *ui.Context) {
 	a.modelPickerTeamRow(c)
 	appText(c, officialText(c, "通过共享任务板协调多个智能体的分工与进度，复杂任务表现更佳，token 开销也相应更高。")).
 		FontSize(12).FixedLineHeight(18).TextColor(settingsMenuTertiary(c)).Padding(4, 8).FillWidth()
+	if a.modelPicker.teamError != "" {
+		appText(c, a.modelPicker.teamError).FontSize(12).FixedLineHeight(18).
+			TextColor(c.Theme().Danger).Padding(4, 8).FillWidth()
+	}
 }
 
 // pickModel submits the model with its provider-default effort and closes.
@@ -377,4 +392,24 @@ func (a *desktop) modelCatalogName(current sessionSelectedModel) string {
 		return model.id
 	}
 	return model.name
+}
+
+// setTeamMode writes the team switch through the Host and reverts the local
+// toggle when the Host refuses, so the UI never shows a mode the session is not
+// in.
+func (a *desktop) setTeamMode(enabled bool) {
+	if a.sessionID == "" || a.modelPicker.teamSaving {
+		a.modelPicker.team = !enabled
+		return
+	}
+	a.modelPicker.teamSaving, a.modelPicker.teamError = true, ""
+	a.adminCall("remote", "invoke", []any{map[string]any{
+		"namespace": "agentTeams", "method": "setEnabled", "args": []any{a.sessionID, enabled},
+	}}, func(raw json.RawMessage, err error) {
+		a.modelPicker.teamSaving = false
+		if err != nil {
+			a.modelPicker.team = !enabled
+			a.modelPicker.teamError = err.Error()
+		}
+	})
 }

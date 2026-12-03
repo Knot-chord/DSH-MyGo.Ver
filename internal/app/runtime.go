@@ -260,6 +260,12 @@ func (a *desktop) readDisplayMetadata(raw json.RawMessage) {
 	if inbox := a.sessionMeta.Inbox; inbox != nil && inbox != previousInbox {
 		a.transcript.admitQueuedEchoes(previousInbox, inbox)
 	}
+	// The model-menu team switch mirrors the Host's agentTeam projection: after a
+	// reload or another client's toggle the switch must show the session's real
+	// mode, not whatever this window last set locally.
+	if _, projected := a.sessionMeta.seqs["agentTeam"]; projected {
+		a.modelPicker.team = a.sessionMeta.Team.Enabled
+	}
 	var event struct {
 		Data struct {
 			Message struct {
