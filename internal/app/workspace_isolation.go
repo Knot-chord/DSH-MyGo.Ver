@@ -145,6 +145,7 @@ func (a *desktop) switchWorkspaceServices(next *dsh.Client) {
 		updateChannel: s.updateChannel, updateStatus: s.updateStatus, updateLatest: s.updateLatest, updateError: s.updateError,
 		runtimeDirPreference: s.runtimeDirPreference, pendingRuntimeDir: s.pendingRuntimeDir,
 		openInAppChoice: s.openInAppChoice, creationInfoDismissed: s.creationInfoDismissed,
+		notifications: s.notifications, notificationsLoaded: s.notificationsLoaded,
 	}
 	a.modelEditor, a.modelPicker = modelEditorState{}, modelPickerState{}
 	a.permissionGate, a.team = permissionGateState{}, teamState{}

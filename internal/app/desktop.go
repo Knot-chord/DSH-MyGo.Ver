@@ -45,8 +45,15 @@ type interaction struct {
 }
 
 type desktop struct {
-	ctx                        context.Context
-	window                     *mygo.Window
+	ctx    context.Context
+	window *mygo.Window
+	// notifiers is the native notice pipeline for Session state changes. Only
+	// the running window installs it, so tests that drive the event pump cannot
+	// post a real balloon.
+	notifiers *notificationService
+	// notificationFocus is the click's destination seam: nil means the real
+	// window and Session switch; tests record the Session ID instead.
+	notificationFocus          func(string)
 	runtimeUI                  func(func()) // synchronous UI-owner dispatcher for headless hosts
 	store                      *workspace.Store
 	client                     *dsh.Client // selected project's connection, if ready

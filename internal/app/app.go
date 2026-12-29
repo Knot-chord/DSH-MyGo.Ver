@@ -164,6 +164,10 @@ func run() error {
 		// Closing hides into the tray and an ordinary quit asks the Host first;
 		// both belong to the window chrome (official_window.go, official_tray.go).
 		app.installWindowChrome()
+		// Session notices speak through the tray icon this window already keeps;
+		// installing them here, after the window exists, is what lets a click come
+		// back to it.
+		app.installNotifications()
 		if mygoExtras {
 			app.installShelf()
 		}

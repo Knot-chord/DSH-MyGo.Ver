@@ -358,12 +358,22 @@ func (a *desktop) applyEvent(event dsh.Event) {
 			(id == "" || event.Error.Code != "agent/error" && !quotaFailure(event.Error.Code)) {
 			a.notice = event.Error.Message
 		}
+		// The turn is the state change a hidden window must report; the notice is
+		// best effort and never replaces the unread mark above.
+		if event.Type == "turn/end" {
+			a.notifySessionEvent(id, notificationCompleted)
+		} else {
+			a.notifySessionEvent(id, notificationFailed)
+		}
 	case "approval":
 		a.enqueueInteraction(id, &interaction{
 			ID: event.CallID, Label: "DSH 请求授权 · " + event.ToolName, ToolName: event.ToolName,
 			Text:    event.Reason,
 			Choices: []interactionChoice{{"rejected", "拒绝"}, {"allowed-once", "允许一次"}},
 		})
+		// The turn has stopped on a permission decision: that is the waiting
+		// state, not a running one, and it is what the user must come back for.
+		a.notifySessionEvent(id, notificationWaiting)
 	case "question":
 		if p := a.findInteraction(id, event.CallID); p != nil {
 			if event.Status == "continued" {
@@ -377,6 +387,7 @@ func (a *desktop) applyEvent(event dsh.Event) {
 				a.continueQuestionInteraction(p)
 			}
 			a.enqueueInteraction(id, p)
+			a.notifySessionEvent(id, notificationWaiting)
 			// Restored requests already have an open/continued state. Only a
 			// newly submitted plan opens a document; replay never reopens it.
 			if id == a.sessionID && event.Status == "" {

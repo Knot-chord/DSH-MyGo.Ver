@@ -103,6 +103,12 @@ type settingsState struct {
 	updateChannel, updateStatus string
 	updateLatest, updateError   string
 	developerTools              bool
+	// notifications is the 通知 switch: session completion, failure and
+	// waiting-for-input notices, on unless client-preferences.json says off.
+	notifications bool
+	// notificationsLoaded marks the switch as read, so the preference file is
+	// read once even though the theme guard below stops short of it.
+	notificationsLoaded bool
 	// Last confirmed ui-settings.enabled, independent of interactive HTML previews.
 	codeView             *bool
 	revealCodeView       bool
@@ -560,6 +566,7 @@ func (a *desktop) settingsGeneral(c *ui.Context) {
 	a.settingsAppearanceRow(c, theme)
 	a.settingsOfficialTypography(c, theme)
 	a.settingsGeneralConversationOptions(c)
+	a.settingsNotificationsRow(c)
 }
 
 // settingsGeneralEntry returns the Host-served namespace, or an empty entry when
@@ -1297,6 +1304,7 @@ func (a *desktop) preferencesPath() string {
 	return filepath.Join(a.stateDir, "client-preferences.json")
 }
 func (a *desktop) loadClientPreferences() {
+	a.loadNotificationPreference()
 	if a.settings.theme != "" {
 		return
 	}
@@ -1339,6 +1347,32 @@ func (a *desktop) loadClientPreferences() {
 	a.settings.creationInfoDismissed = p.CreationInfoDismissed
 	a.loadFilesSearchPreferences(p.SidebarFilesSearch)
 }
+
+// loadNotificationPreference reads only the 通知 switch, once. It is separate
+// from loadClientPreferences' theme guard because the appearance page and tests
+// set the theme directly; the switch must still default to on and still take the
+// saved value.
+func (a *desktop) loadNotificationPreference() {
+	if a.settings.notificationsLoaded {
+		return
+	}
+	a.settings.notificationsLoaded = true
+	a.settings.notifications = true
+	if a.stateDir == "" {
+		return
+	}
+	data, err := os.ReadFile(a.preferencesPath())
+	if err != nil {
+		return
+	}
+	var p struct {
+		Notifications *bool `json:"notifications"`
+	}
+	if json.Unmarshal(data, &p) != nil || p.Notifications == nil {
+		return
+	}
+	a.settings.notifications = *p.Notifications
+}
 func (a *desktop) saveClientPreferences() error {
 	a.loadClientPreferences()
 	return a.saveClientPreferencesWithUpdateChannel(a.settings.updateChannel)
@@ -1364,7 +1398,8 @@ func (a *desktop) saveClientPreferencesWithUpdateChannelAndPruneFilesSearch(chan
 		OpenInAppChoice       string         `json:"openInAppChoice,omitempty"`
 		SidebarFilesSearch    map[string]any `json:"sidebarFilesSearch,omitempty"`
 		CreationInfoDismissed bool           `json:"creationInfoDismissed"`
-	}{a.settings.theme, a.settings.locale, channel, a.settings.developerTools, a.settings.codeView, a.settings.runtimeDirPreference, a.settings.openInAppChoice, a.savedFilesSearchPreferences(), owner.settings.creationInfoDismissed}, "", "  ")
+		Notifications         bool           `json:"notifications"`
+	}{a.settings.theme, a.settings.locale, channel, a.settings.developerTools, a.settings.codeView, a.settings.runtimeDirPreference, a.settings.openInAppChoice, a.savedFilesSearchPreferences(), owner.settings.creationInfoDismissed, a.settings.notifications}, "", "  ")
 	if err == nil {
 		// Preserve deployment-owned and future fields (including mandatory policy)
 		// rather than replacing them with this version's subset of preferences.
