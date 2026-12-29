@@ -69,10 +69,18 @@ type settingsState struct {
 	modelsInitializeGeneration                    uint64
 	modelsRevision                                uint64
 	modelsError                                   string
-	permissions                                   permissionCatalogView
-	permissionsLoaded, permissionsLoading         bool
-	permissionsError                              string
-	presetDetails                                 map[string]*settingsAgentPresetDetailState
+	// webProviders is the Host's `web/listProviders` registry. The page reads it
+	// lazily; a failed read is a retry line, never a provider table of this
+	// shell's own.
+	webProviders                          webProviderList
+	webProvidersLoaded                    bool
+	webProvidersLoading                   bool
+	webProvidersFailed                    bool
+	webProvidersTried                     time.Time
+	permissions                           permissionCatalogView
+	permissionsLoaded, permissionsLoading bool
+	permissionsError                      string
+	presetDetails                         map[string]*settingsAgentPresetDetailState
 	// presetViewer holds the preset whose read-only composition viewer is open
 	// (official AgentPresetSection.tsx:165-176 renders it as a modal).
 	presetViewer string

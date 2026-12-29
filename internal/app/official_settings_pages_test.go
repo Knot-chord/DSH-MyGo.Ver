@@ -96,6 +96,14 @@ func settingsPagesFixture(t *testing.T) *desktop {
 		t.Fatal(err)
 	}
 	a.settings.models = catalog
+	// The web page reads its provider menus from the Host's registry; the
+	// fixture serves the four official providers so existing page tests render
+	// concrete labels without a pending remote read.
+	a.settings.webProviders = webProviderList{
+		Search: []webProviderInfo{{ID: "deepseek-search-api"}, {ID: "deepseek-official"}},
+		Fetch:  []webProviderInfo{{ID: "http"}, {ID: "deepseek-fetch-api"}},
+	}
+	a.settings.webProvidersLoaded = true
 	a.settings.namespaces = []settingsNamespaceView{
 		settingsPagesShellNamespace(),
 		settingsPagesAgentLoopNamespace(),

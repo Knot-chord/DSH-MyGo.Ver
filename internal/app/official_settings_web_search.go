@@ -1,7 +1,6 @@
 package app
 
 import (
-	"encoding/json"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -34,6 +33,9 @@ func (a *desktop) settingsWebSearchPage(c *ui.Context) {
 	if !a.settingsLoadState(c) {
 		return
 	}
+	// The menus are the Host's registry, so ask for it before reading the
+	// selection (the read answers on a later frame and repaints).
+	a.ensureWebProviders(false)
 	web, ok := a.settingsNamespace(settingsWebLocale)
 	api, hasAPI := a.settingsNamespace(settingsWebAPILocale)
 	legacy, hasLegacy := a.settingsNamespace(settingsWebLegacyLocale)
@@ -51,7 +53,11 @@ func (a *desktop) settingsWebSearchPage(c *ui.Context) {
 
 		settingsPageSection(c, "web-search-provider", settingsPageCopy(c, settingsWebSearchLocale, "网页搜索提供方"), false, func() {
 			a.settingsPageChoiceRow(c, web, "searchProvider", settingsPageCopy(c, settingsWebSearchLocale, "网页搜索提供方"),
-				a.webSearchHint(c, search), a.webProviderChoices(c, web, "searchProvider", true), true)
+				a.webProviderHint(c, search, true), a.webProviderChoices(c, web, "searchProvider", true), true)
+			a.webProviderPluginLink(c, search, true)
+			if a.settings.webProvidersFailed && !a.settings.webProvidersLoaded {
+				a.webProviderRetry(c)
+			}
 			if search == "" || (search == settingsWebSearchAPID && hasAPI) {
 				a.webGuideLink(c)
 			}
@@ -86,12 +92,12 @@ func (a *desktop) settingsWebSearchPage(c *ui.Context) {
 
 		settingsPageSectionBreak(c)
 		settingsPageSection(c, "web-fetch-provider", settingsPageCopy(c, settingsWebSearchLocale, "网页获取提供方"), false, func() {
-			hint := ""
-			if fetch != "" && fetch != settingsWebFetchLocal && fetch != settingsWebFetchAPI {
-				hint = settingsPageCopy(c, settingsWebSearchLocale, "请在该插件自己的设置中配置")
-			}
 			a.settingsPageChoiceRow(c, web, "fetchProvider", settingsPageCopy(c, settingsWebSearchLocale, "网页获取提供方"),
-				hint, a.webProviderChoices(c, web, "fetchProvider", false), true)
+				a.webProviderHint(c, fetch, false), a.webProviderChoices(c, web, "fetchProvider", false), true)
+			a.webProviderPluginLink(c, fetch, false)
+			if a.settings.webProvidersFailed && !a.settings.webProvidersLoaded {
+				a.webProviderRetry(c)
+			}
 			if fetch == settingsWebFetchAPI && hasAPI {
 				entries = append(entries, api)
 				a.webPanel(c, func() {
@@ -109,61 +115,6 @@ func (a *desktop) settingsWebSearchPage(c *ui.Context) {
 func (a *desktop) webPanel(c *ui.Context, body func()) {
 	ui.Column(c).FillWidth().Padding(0, 16).Radius(12).
 		Background(surfaceSelector(c.Theme().Dark)).Children(body)
-}
-
-// webProviderChoices lists the providers a capability's menu offers: automatic
-// selection when the deployment composes none, the official providers in the
-// page's own order, and a selected id the Host may still serve
-// (WebSearchCard.tsx:263-296, web-search-card-controller.ts:351-373).
-func (a *desktop) webProviderChoices(c *ui.Context, entry settingsNamespaceView, key string, search bool) []settingsPageChoice {
-	var base map[string]any
-	_ = json.Unmarshal(entry.Base, &base)
-	composed, _ := base[key].(string)
-	choices := make([]settingsPageChoice, 0, 4)
-	if composed == "" {
-		choices = append(choices, settingsPageChoice{Value: "", Label: officialText(c, "自动选择")})
-	}
-	official := []settingsPageChoice{
-		{Value: settingsWebFetchLocal, Label: officialText(c, "本机直接获取")},
-		{Value: settingsWebFetchAPI, Label: "DeepSeek Fetch API"},
-	}
-	if search {
-		official = []settingsPageChoice{
-			{Value: settingsWebSearchAPID, Label: "DeepSeek Search API"},
-			{Value: settingsWebSearchLegacy, Label: officialText(c, "DeepSeek 服务端搜索")},
-		}
-	}
-	choices = append(choices, official...)
-	selected := settingsPageString(a.settingsPageValue(entry, key))
-	known := false
-	for _, choice := range choices {
-		if choice.Value == selected {
-			known = true
-			break
-		}
-	}
-	if selected != "" && !known {
-		// The template is copy; {id} is the provider id the Host still serves.
-		choices = append(choices, settingsPageChoice{
-			Value: selected,
-			Label: strings.ReplaceAll(officialText(c, "{id}（未加载）"), "{id}", selected),
-		})
-	}
-	return choices
-}
-
-// webSearchHint is the line under the search menu: automatic selection explains
-// which provider the Host runs, and a plugin provider points at its own
-// settings (WebSearchCard.tsx:77-80, locales.ts:84-87).
-func (a *desktop) webSearchHint(c *ui.Context, selected string) string {
-	switch selected {
-	case "":
-		return "跟随当前会话的模型：DeepSeek 模型使用 DeepSeek 服务端搜索，搜索不按次收费；其他模型使用 DeepSeek Search API。"
-	case settingsWebSearchAPID, settingsWebSearchLegacy:
-		return ""
-	default:
-		return "请在该插件自己的设置中配置"
-	}
 }
 
 // webGuideLink is the 网页搜索与获取指南 link the page puts under the search

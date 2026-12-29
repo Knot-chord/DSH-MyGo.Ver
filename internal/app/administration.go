@@ -200,6 +200,11 @@ func (a *desktop) dispatchHostEvent(r *projectRuntime, event dsh.Event) {
 		case "settings/document-updated":
 			a.settingsDocumentChanged()
 			return
+		case "web/providers-changed":
+			// A provider was registered or disposed. Drop the cached list so the
+			// next frame of the web search page reads the registry again.
+			a.settings.webProvidersLoaded = false
+			return
 		case "deepseek-account/session-expired":
 			a.accountSessionExpired()
 			return
