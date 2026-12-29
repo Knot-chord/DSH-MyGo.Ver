@@ -142,6 +142,13 @@ func (a *desktop) view(c *ui.Context) {
 	a.applyHostDisplayPreferences(c)
 	a.pocketInput = pocketInputRect(ui.FocusedTextBounds(c), c.Zoom())
 	c.Root().Background(railChromeBackground).Font(c.Theme().Font).FontSize(c.Theme().FontSize).Lang(a.settings.locale)
+	// A missing Node.js or DSH kernel takes over the whole window before the
+	// first workspace attempt and before the official onboarding.
+	if (!automationBuild || automationFirstRun()) && a.setupGuideActive() {
+		a.leaveWelcomePresentation()
+		a.setupGuideView(c)
+		return
+	}
 	a.syncGenuiPanels()
 	a.prepareRightbarPresentationAt(c)
 	a.installOfficialShortcuts(c)

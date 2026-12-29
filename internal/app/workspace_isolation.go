@@ -144,7 +144,8 @@ func (a *desktop) switchWorkspaceServices(next *dsh.Client) {
 		theme:                      s.theme, locale: s.locale, developerTools: s.developerTools,
 		updateChannel: s.updateChannel, updateStatus: s.updateStatus, updateLatest: s.updateLatest, updateError: s.updateError,
 		runtimeDirPreference: s.runtimeDirPreference, pendingRuntimeDir: s.pendingRuntimeDir,
-		openInAppChoice: s.openInAppChoice, creationInfoDismissed: s.creationInfoDismissed,
+		nodePathPreference: s.nodePathPreference,
+		openInAppChoice:    s.openInAppChoice, creationInfoDismissed: s.creationInfoDismissed,
 	}
 	a.modelEditor, a.modelPicker = modelEditorState{}, modelPickerState{}
 	a.permissionGate, a.team = permissionGateState{}, teamState{}

@@ -104,17 +104,23 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	// An explicit -node or DSH_MYGO_NODE wins; otherwise the kernel's own Node
-	// is preferred over whatever the machine happens to have installed.
-	explicitNode := *node != ""
-	if !explicitNode {
-		*node = discoverNode()
-	}
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	app := &desktop{ctx: ctx, runtimeDir: *runtimeDir, node: *node, stateDir: absoluteState, providerEnv: *providerEnv, permissionMode: "workspace-write", launchedWithProject: *project != "", startupCheckUpdate: *checkUpdate, onboardingPreview: os.Getenv("DSH_MYGO_ONBOARDING") != ""}
+	app := &desktop{ctx: ctx, runtimeDir: *runtimeDir, stateDir: absoluteState, providerEnv: *providerEnv, permissionMode: "workspace-write", launchedWithProject: *project != "", launchProject: *project, startupCheckUpdate: *checkUpdate, onboardingPreview: os.Getenv("DSH_MYGO_ONBOARDING") != ""}
 	if *readOnly {
 		app.permissionMode = "read-only"
+	}
+	// An explicit -node or DSH_MYGO_NODE wins; otherwise a Node saved by the
+	// setup guide is kept even when it is no longer usable, so the guide can show
+	// the broken choice instead of silently replacing it.
+	app.loadClientPreferences()
+	explicitNode := strings.TrimSpace(*node) != ""
+	if explicitNode {
+		app.node = *node
+	} else if chosen := strings.TrimSpace(app.settings.nodePathPreference); chosen != "" {
+		app.node = chosen
+	} else {
+		app.node = discoverNode()
 	}
 	if mygoExtras {
 		installBundledNativePlugins(absoluteState)
@@ -137,6 +143,7 @@ func run() error {
 	mygo.App.SetLanguages("zh-CN", "en", "ja", "es", "fr", "de", "ru", "pt")
 	mygo.Theme.SetSource(mygo.ThemeDark)
 	mygo.App.SetPath(mygo.PathUserData, absoluteState)
+	mygo.App.SetWindowStateStore(mainWindowStateStore{path: filepath.Join(absoluteState, "window-state.json")})
 	if !mygo.App.RequestSingleInstanceLock() {
 		return nil
 	}
@@ -146,18 +153,26 @@ func run() error {
 			exeDir = filepath.Dir(exe)
 		}
 		app.runtimeDir = app.startupRuntimeDir(exeDir)
+		if app.runtimeDir == "" {
+			// Nothing usable was found; a saved kernel choice is still shown as an
+			// invalid path in the setup guide instead of being reported as missing.
+			app.setup.runtimeChoice = strings.TrimSpace(app.settings.runtimeDirPreference)
+		}
 	} else {
 		// A user may name the @deepseek-ai/dsh package or its node_modules.
 		app.runtimeDir = dsh.InstalledRuntimeRoot(app.runtimeDir)
 	}
-	if !explicitNode {
+	if !explicitNode && strings.TrimSpace(app.settings.nodePathPreference) == "" {
 		if bundled := runtimeNodeFor(app.runtimeDir); bundled != "" {
 			app.node = bundled
+		} else if replacement := runtimeReplacementNode(app.node, app.runtimeDir); replacement != "" {
+			app.node = replacement
 		}
 	}
-	if replacement := runtimeReplacementNode(app.node, app.runtimeDir); replacement != "" {
-		app.node = replacement
-	}
+	// Required environment (Node.js and the DSH kernel) is checked before the
+	// first frame. Missing items put the main window into the setup guide; the
+	// workspace or the official onboarding start only once they pass.
+	app.refreshSetupGuide()
 	transparent, material := app.prepareHostDisplayWindow(runtime.GOOS)
 	mygo.App.WhenReady(func() {
 		app.window = mygo.NewWindow(nativeMainWindowOptions(app, transparent, material))
@@ -177,39 +192,25 @@ func run() error {
 			app.activate()
 			projectPath, check := secondInstanceRequest(args, cwd)
 			if projectPath != "" {
-				app.window.Update(func() { app.selectProject(projectPath) })
+				if app.setupGuideActive() {
+					// The guide owns startup until it passes; remember the request
+					// and open it after the environment is fixed.
+					app.launchProject = projectPath
+				} else {
+					app.window.Update(func() { app.selectProject(projectPath) })
+				}
 			}
 			if check {
 				app.window.Update(func() { app.checkAppUpdate(true) })
 			}
 		})
-		if app.store != nil {
-			switch {
-			case *project != "":
-				app.selectProject(*project)
-			case len(app.projects) > 0:
-				if selected := app.store.Snapshot().SelectedPath; selected != "" {
-					app.selectProject(selected)
-				}
-			default:
-				// First launch: own a default workspace and connect immediately,
-				// the way the installed desktop opens into its default workspace
-				// instead of leaving the window without a kernel.
-				if dir, err := ensureDefaultWorkspace(absoluteState); err == nil {
-					app.selectProject(dir)
-				}
-			}
-		}
-		app.activate()
 		if recoveryNotice != "" {
 			app.notice = nativeDesktopText(app.nativeLocale(), "updateRolledBack") + "\n" + recoveryNotice
 		}
 		app.startDesktopLifecycle()
 		signalUpdatedApp(ctx, app.window)
-		if app.startupCheckUpdate {
-			app.startupCheckUpdate = false
-			go app.checkAppUpdate(true)
-		}
+		app.continueAfterSetup()
+		app.activate()
 	})
 	startUploadProbe(app)
 	err = mygo.App.Run()
@@ -218,11 +219,26 @@ func run() error {
 	return err
 }
 
+// Main window defaults. The setup guide draws inside this same window, so both
+// the workspace shell and the guide open at a readable size with a real minimum.
+const (
+	nativeMainWindowWidth     = 1280
+	nativeMainWindowHeight    = 820
+	nativeMainWindowMinWidth  = 520
+	nativeMainWindowMinHeight = 600
+)
+
 // apps/desktop/src/main.ts:264-276 configures whole-window DIP dimensions and
 // the Windows caption overlay. Native UI is the counterpart here, never a URL.
 func nativeMainWindowOptions(app *desktop, transparent bool, material mygo.Vibrancy) mygo.WindowOptions {
+	width, height := initialMainWindowBounds(nativeMainWindowWidth, nativeMainWindowHeight)
 	return mygo.WindowOptions{
-		Title: appName(), Width: 1280, Height: 820, MinWidth: 520, MinHeight: 600,
+		Title: appName(), Width: width, Height: height,
+		MinWidth: nativeMainWindowMinWidth, MinHeight: nativeMainWindowMinHeight,
+		// The bounds persist between launches. mainWindowStateStore rejects tiny
+		// or invalid saved bounds, so a stale state (for example 314x50) falls
+		// back to the 1280x820 centered default instead of being restored.
+		StateKey:      mainWindowStateKey,
 		TitleBarStyle: mygo.TitleBarHidden, TitleBarHeight: 40,
 		Transparent: transparent, Vibrancy: material,
 		BackgroundColor: "#1b1b1c", Content: ui.View(app.view).DeferGPU(),

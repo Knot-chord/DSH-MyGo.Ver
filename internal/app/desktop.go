@@ -157,24 +157,29 @@ type desktop struct {
 	sidebarMotion                         sidebarMotionState
 	shortcuts                             officialShortcutState
 	welcomeDismissed, launchedWithProject bool
-	startupCheckUpdate                    bool
-	contextMenus                          *contextmenus.Registry
-	bridge                                *shellBridge
-	moreMenuOpen                          bool
-	moreSubmenu                           string
-	statDialog                            string
-	contextMeterOpen                      bool
-	onboardingStep                        int
-	onboardingEnteredStep                 int
-	onboardingIconsStarted                map[string]bool
-	onboardingMotion                      bool
-	onboardingPurpose                     string
-	onboardingProcessMode                 string
-	pinnedSessions                        map[string]bool
-	pinnedOrder                           []string
-	archivedSessions                      map[string]bool
-	sessionNames                          map[string]string
-	sessionOrders                         map[string][]string
+	// launchProject is the project named with -project; continueAfterSetup uses
+	// it once the first-launch environment guide passes.
+	launchProject          string
+	startupCheckUpdate     bool
+	setup                  setupGuideState
+	setupProbes            *setupProbeFuncs
+	contextMenus           *contextmenus.Registry
+	bridge                 *shellBridge
+	moreMenuOpen           bool
+	moreSubmenu            string
+	statDialog             string
+	contextMeterOpen       bool
+	onboardingStep         int
+	onboardingEnteredStep  int
+	onboardingIconsStarted map[string]bool
+	onboardingMotion       bool
+	onboardingPurpose      string
+	onboardingProcessMode  string
+	pinnedSessions         map[string]bool
+	pinnedOrder            []string
+	archivedSessions       map[string]bool
+	sessionNames           map[string]string
+	sessionOrders          map[string][]string
 	// sessionMenu is the Session row whose context menu is open; it keeps the
 	// popover alive across frames.
 	sessionMenu string

@@ -108,8 +108,11 @@ type settingsState struct {
 	revealCodeView       bool
 	pendingRuntimeDir    string
 	runtimeDirPreference string
-	shortcutsOpen        bool
-	shortcutsQuery       string
+	// nodePathPreference is the Node.js executable chosen in the setup guide (or
+	// kept from a previous choice); empty falls back to discovery order.
+	nodePathPreference string
+	shortcutsOpen      bool
+	shortcutsQuery     string
 	// modelSetupDismissed holds the provider routes whose first-run setup card
 	// the user closed: dismissal is the card's own state, so the provider falls
 	// back to an ordinary row for the rest of the session and reopens through
@@ -1316,6 +1319,7 @@ func (a *desktop) loadClientPreferences() {
 		DeveloperTools        bool           `json:"developerTools"`
 		CodeView              *bool          `json:"codeView,omitempty"`
 		RuntimeDir            string         `json:"runtimeDir"`
+		NodePath              string         `json:"nodePath"`
 		OpenInAppChoice       string         `json:"openInAppChoice"`
 		SidebarFilesSearch    map[string]any `json:"sidebarFilesSearch"`
 		CreationInfoDismissed bool           `json:"creationInfoDismissed"`
@@ -1335,6 +1339,7 @@ func (a *desktop) loadClientPreferences() {
 	a.settings.developerTools = p.DeveloperTools
 	a.settings.codeView = p.CodeView
 	a.settings.runtimeDirPreference = p.RuntimeDir
+	a.settings.nodePathPreference = p.NodePath
 	a.settings.openInAppChoice = p.OpenInAppChoice
 	a.settings.creationInfoDismissed = p.CreationInfoDismissed
 	a.loadFilesSearchPreferences(p.SidebarFilesSearch)
@@ -1361,10 +1366,11 @@ func (a *desktop) saveClientPreferencesWithUpdateChannelAndPruneFilesSearch(chan
 		DeveloperTools        bool           `json:"developerTools"`
 		CodeView              *bool          `json:"codeView,omitempty"`
 		RuntimeDir            string         `json:"runtimeDir,omitempty"`
+		NodePath              string         `json:"nodePath,omitempty"`
 		OpenInAppChoice       string         `json:"openInAppChoice,omitempty"`
 		SidebarFilesSearch    map[string]any `json:"sidebarFilesSearch,omitempty"`
 		CreationInfoDismissed bool           `json:"creationInfoDismissed"`
-	}{a.settings.theme, a.settings.locale, channel, a.settings.developerTools, a.settings.codeView, a.settings.runtimeDirPreference, a.settings.openInAppChoice, a.savedFilesSearchPreferences(), owner.settings.creationInfoDismissed}, "", "  ")
+	}{a.settings.theme, a.settings.locale, channel, a.settings.developerTools, a.settings.codeView, a.settings.runtimeDirPreference, a.settings.nodePathPreference, a.settings.openInAppChoice, a.savedFilesSearchPreferences(), owner.settings.creationInfoDismissed}, "", "  ")
 	if err == nil {
 		// Preserve deployment-owned and future fields (including mandatory policy)
 		// rather than replacing them with this version's subset of preferences.
